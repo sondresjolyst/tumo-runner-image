@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
-# Checks that an image has a working C toolchain and still runs as the runner user.
+# Checks that an image has a working C toolchain and keeps the runtime settings of the stock image.
 set -euo pipefail
 
 image="$1"
 
-docker run --rm --user 1001:1001 --entrypoint bash "${image}" -euo pipefail -c '
-  gcc --version | head -n 1
-  make --version | head -n 1
+check() {
+  local field="$1" expected="$2" actual
+  actual="$(docker image inspect "${image}" --format "{{json ${field}}}")"
+  if [[ "${actual}" != "${expected}" ]]; then
+    echo "${field} is ${actual}, expected ${expected}" >&2
+    exit 1
+  fi
+}
+
+check .Config.User '"runner"'
+check .Config.WorkingDir '"/home/runner"'
+check .Config.Entrypoint 'null'
+
+docker run --rm --user 1001:1001 --cap-drop ALL --security-opt no-new-privileges \
+  --entrypoint bash "${image}" -euo pipefail -c '
+  gcc --version | sed -n 1p
+  make --version | sed -n 1p
   pkg-config --version
   test "$(id -u)" = 1001
   test "$(id -g)" = 1001
@@ -17,5 +31,4 @@ docker run --rm --user 1001:1001 --entrypoint bash "${image}" -euo pipefail -c '
   "${dir}/hello"
 '
 
-test "$(docker image inspect "${image}" --format '{{.Config.User}}')" = runner
 echo "Smoke test passed"

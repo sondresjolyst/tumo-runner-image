@@ -5,10 +5,6 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    # Rebuild every Monday at 03:00 to pick up Ubuntu package updates.
-    - cron: 0 3 * * 1
-      timezone: "Europe/Oslo"
   workflow_dispatch:
 
 permissions: {}
@@ -23,7 +19,7 @@ env:
 jobs:
   test:
     name: Build and test
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,7 +37,7 @@ jobs:
 
   publish:
     name: Build, test and push
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,24 +59,25 @@ jobs:
             exit 1
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "short_sha=${GITHUB_SHA::7}" >> "${GITHUB_OUTPUT}"
+          # The run number keeps this tag unique when the same commit is built again.
+          echo "build_tag=${version}-${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}" >> "${GITHUB_OUTPUT}"
 
       - name: Build
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          SHORT_SHA: ${{ steps.version.outputs.short_sha }}
+          BUILD_TAG: ${{ steps.version.outputs.build_tag }}
         run: |
           docker build --pull --no-cache --platform linux/amd64 \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --label "org.opencontainers.image.version=${VERSION}" \
             --tag "${IMAGE}:${VERSION}" \
-            --tag "${IMAGE}:${VERSION}-${SHORT_SHA}" \
+            --tag "${IMAGE}:${BUILD_TAG}" \
             .
 
       - name: Smoke test
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/smoke-test.sh "${IMAGE}:${VERSION}"
+          BUILD_TAG: ${{ steps.version.outputs.build_tag }}
+        run: ./scripts/smoke-test.sh "${IMAGE}:${BUILD_TAG}"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -93,12 +90,22 @@ jobs:
         id: push
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          SHORT_SHA: ${{ steps.version.outputs.short_sha }}
+          BUILD_TAG: ${{ steps.version.outputs.build_tag }}
         run: |
-          docker push "${IMAGE}:${VERSION}-${SHORT_SHA}"
-          docker push "${IMAGE}:${VERSION}"
-          digest="$(docker image inspect "${IMAGE}:${VERSION}" --format '{{index .RepoDigests 0}}')"
-          echo "digest=${digest#*@}" >> "${GITHUB_OUTPUT}"
+          push_digest() {
+            docker push "$1" | tee /dev/stderr | grep -oE 'digest: sha256:[0-9a-f]{64}' | tail -n 1 | cut -d ' ' -f 2
+          }
+          digest="$(push_digest "${IMAGE}:${BUILD_TAG}")"
+          if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Could not read the digest from the push output" >&2
+            exit 1
+          fi
+          moving_digest="$(push_digest "${IMAGE}:${VERSION}")"
+          if [[ "${moving_digest}" != "${digest}" ]]; then
+            echo "The ${VERSION} tag got ${moving_digest}, expected ${digest}" >&2
+            exit 1
+          fi
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
