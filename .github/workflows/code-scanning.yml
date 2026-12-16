@@ -1,0 +1,23 @@
+name: Code scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Run every Wednesday at 00:00 Europe/Oslo.
+    - cron: 0 0 * * 3
+      timezone: "Europe/Oslo"
+
+permissions: {}
+
+jobs:
+  github-actions:
+    # Scan GitHub Actions workflow files for security vulnerabilities.
+    name: GitHub Actions
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: equinor/ops-actions/.github/workflows/zizmor-codeql.yml@c27f515e0c14fd87b41d29d04e8b4d9e8082e63a # v9.44.3
