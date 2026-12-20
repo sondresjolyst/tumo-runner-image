@@ -1,15 +1,18 @@
 # tumo-runner-image
 
-`ghcr.io/sondresjolyst/tumo-runner` is the stock [GitHub Actions runner image](https://github.com/actions/runner/pkgs/container/actions-runner) plus a C toolchain.
+`ghcr.io/sondresjolyst/tumo-runner` is the stock [GitHub Actions runner image](https://github.com/actions/runner/pkgs/container/actions-runner) plus a C toolchain and the GitHub CLI.
 
 ## Why
 
 Self-hosted runners built from the stock image have no compiler. Jobs that build native extensions then fail. Examples are Ruby gems with C code, node-gyp modules and Python wheels without a prebuilt binary. GitHub-hosted runners have a compiler, so the same jobs work there.
 
+The stock image also lacks `gh`, which GitHub-hosted runners have. Steps that call `gh` fail without it.
+
 ## What it adds
 
 - `build-essential`: gcc, g++, make, libc headers and dpkg-dev.
 - `pkg-config`: lets build scripts find system libraries.
+- `gh`: the GitHub CLI, from GitHub's signed apt repository.
 
 Nothing else changes. The image runs as the `runner` user (uid 1001) with the same entrypoint, working directory and environment as the stock image.
 
