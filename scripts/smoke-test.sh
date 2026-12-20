@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that an image has a working C toolchain and keeps the runtime settings of the stock image.
+# Checks that an image has a working C toolchain and the GitHub CLI, and keeps the runtime settings of the stock image.
 set -euo pipefail
 
 image="$1"
@@ -22,6 +22,7 @@ docker run --rm --user 1001:1001 --cap-drop ALL --security-opt no-new-privileges
   gcc --version | sed -n 1p
   make --version | sed -n 1p
   pkg-config --version
+  gh --version | sed -n 1p
   test "$(id -u)" = 1001
   test "$(id -g)" = 1001
   test -x /home/runner/run.sh
