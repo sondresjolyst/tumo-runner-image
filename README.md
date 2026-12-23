@@ -1,6 +1,6 @@
 # tumo-runner-image
 
-`ghcr.io/sondresjolyst/tumo-runner` is the stock [GitHub Actions runner image](https://github.com/actions/runner/pkgs/container/actions-runner) plus a C toolchain and the GitHub CLI.
+`ghcr.io/sondresjolyst/tumo-runner` is the stock [GitHub Actions runner image](https://github.com/actions/runner/pkgs/container/actions-runner) plus a C toolchain, the GitHub CLI and zstd.
 
 ## Why
 
@@ -8,11 +8,14 @@ Self-hosted runners built from the stock image have no compiler. Jobs that build
 
 The stock image also lacks `gh`, which GitHub-hosted runners have. Steps that call `gh` fail without it.
 
+GitHub-hosted runners also have `zstd`. Without it, `actions/cache` falls back to gzip, which is much slower on large caches.
+
 ## What it adds
 
 - `build-essential`: gcc, g++, make, libc headers and dpkg-dev.
 - `pkg-config`: lets build scripts find system libraries.
 - `gh`: the GitHub CLI, from GitHub's signed apt repository.
+- `zstd`: the compressor `actions/cache` uses when it is installed.
 
 Nothing else changes. The image runs as the `runner` user (uid 1001) with the same entrypoint, working directory and environment as the stock image.
 

@@ -1,7 +1,7 @@
 FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
 LABEL org.opencontainers.image.source="https://github.com/sondresjolyst/tumo-runner-image" \
-      org.opencontainers.image.description="The stock GitHub Actions runner image plus a C toolchain and the GitHub CLI" \
+      org.opencontainers.image.description="The stock GitHub Actions runner image plus a C toolchain, the GitHub CLI and zstd" \
       org.opencontainers.image.licenses="MIT"
 
 USER root
@@ -17,11 +17,13 @@ RUN curl -fsSL -o /etc/apt/keyrings/githubcli-archive-keyring.gpg https://cli.gi
 # build-essential brings gcc, g++, make, libc6-dev and dpkg-dev, which native extensions compile with.
 # pkg-config lets extconf.rb, node-gyp and setup.py find system libraries.
 # gh lets workflows call the GitHub API the same way as on GitHub-hosted runners.
+# zstd lets actions/cache compress with zstd instead of falling back to gzip.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
         gh \
         pkg-config \
+        zstd \
     && rm -rf /var/lib/apt/lists/*
 
 USER runner
